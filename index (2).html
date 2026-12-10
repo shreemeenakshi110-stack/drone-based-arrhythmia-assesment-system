@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Emergency SOS · DBAAS</title>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --red: #d92d20; --red-dark: #b42318; --red-soft: #fef3f2;
+            --ink: #101828; --muted: #667085; --line: #e4e7ec; --bg: #f5f6f8;
+            --ok: #079455; --ok-soft: #ecfdf3; --warn: #dc6803; --warn-soft: #fffaeb;
+            --info: #1570ef; --info-soft: #eff8ff;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased;
+        }
+
+        header {
+            background: #fff; border-bottom: 1px solid var(--line);
+            padding: 14px 20px; display: flex; align-items: center; gap: 12px;
+        }
+        .logo {
+            width: 36px; height: 36px; border-radius: 10px; background: var(--red);
+            display: grid; place-items: center; flex: none;
+        }
+        .brand { font-size: 16px; font-weight: 700; letter-spacing: .2px; }
+        .tag { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+        main { max-width: 440px; margin: 0 auto; padding: 20px 16px 32px; }
+
+        .card {
+            background: #fff; border: 1px solid var(--line); border-radius: 16px;
+            padding: 20px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+        }
+        .card + .card { margin-top: 14px; }
+
+        h1 { font-size: 20px; font-weight: 700; }
+        h2 { font-size: 16px; font-weight: 700; }
+        .lead { font-size: 14px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+
+        label { display: block; font-size: 13px; font-weight: 600; margin: 20px 0 6px; }
+        #phone {
+            width: 100%; padding: 12px 14px; font-size: 16px; color: var(--ink);
+            border: 1px solid #d0d5dd; border-radius: 10px; outline: none; background: #fff;
+            transition: border-color .15s, box-shadow .15s;
+        }
+        #phone:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba(217,45,32,.12); }
+        #phone:disabled { background: #f9fafb; color: var(--muted); }
+        #phone-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+        .loc {
+            display: flex; align-items: center; gap: 8px; margin-top: 14px;
+            font-size: 13px; color: var(--muted); line-height: 1.4;
+        }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #98a2b3; flex: none; }
+        .loc.ok .dot { background: var(--ok); }
+        .loc.err .dot { background: var(--red); }
+        .loc.err { color: var(--red-dark); }
+
+        .sos-wrap { display: grid; place-items: center; padding: 28px 0 8px; }
+        #sos-btn {
+            width: 168px; height: 168px; border-radius: 50%; border: 0; cursor: pointer;
+            background: var(--red); color: #fff; font-family: inherit;
+            font-size: 34px; font-weight: 800; letter-spacing: 2px;
+            box-shadow: 0 0 0 10px var(--red-soft), 0 8px 24px rgba(217,45,32,.35);
+            transition: transform .1s, background .15s;
+            animation: ring 2s ease-out infinite;
+        }
+        #sos-btn small { display: block; font-size: 12px; font-weight: 600; letter-spacing: .5px; opacity: .9; margin-top: 2px; }
+        #sos-btn:hover { background: var(--red-dark); }
+        #sos-btn:active { transform: scale(.97); }
+        #sos-btn:disabled {
+            background: #d0d5dd; color: #fff; cursor: not-allowed; animation: none;
+            box-shadow: 0 0 0 10px #f2f4f7;
+        }
+        @keyframes ring {
+            0%   { box-shadow: 0 0 0 0 rgba(217,45,32,.35), 0 8px 24px rgba(217,45,32,.35); }
+            70%  { box-shadow: 0 0 0 18px rgba(217,45,32,0), 0 8px 24px rgba(217,45,32,.35); }
+            100% { box-shadow: 0 0 0 0 rgba(217,45,32,0), 0 8px 24px rgba(217,45,32,.35); }
+        }
+
+        #status-box { display: none; gap: 14px; align-items: flex-start; }
+        #status-box.show { display: flex; }
+        #status-icon {
+            width: 40px; height: 40px; border-radius: 50%; flex: none;
+            display: grid; place-items: center; background: var(--info-soft); color: var(--info);
+        }
+        #status-box.ok #status-icon { background: var(--ok-soft); color: var(--ok); }
+        #status-box.warn #status-icon { background: var(--warn-soft); color: var(--warn); }
+        #status-box.err #status-icon { background: var(--red-soft); color: var(--red); }
+        #status-text { font-size: 16px; font-weight: 700; }
+        #status-sub { font-size: 13px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+        .spin {
+            width: 18px; height: 18px; border-radius: 50%;
+            border: 2px solid currentColor; border-right-color: transparent;
+            animation: spin .8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .map-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .live { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+        .live .dot { background: #98a2b3; }
+        .live.on .dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+        #map { height: 300px; width: 100%; border-radius: 12px; border: 1px solid var(--line); z-index: 0; }
+
+        .stats { display: flex; gap: 8px; margin-top: 12px; }
+        .stats:empty { display: none; }
+        .stat { flex: 1; background: #f9fafb; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+        .stat b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+        .map-foot { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+
+        #cpr-card h2 { margin-bottom: 4px; }
+        .cpr-btn {
+            display: block; text-align: center; margin-top: 14px; padding: 13px 16px;
+            border-radius: 12px; background: var(--info); color: #fff;
+            font-size: 15px; font-weight: 700; text-decoration: none;
+        }
+        .cpr-btn:hover { background: #175cd3; }
+        .cpr-btn:active { transform: scale(.99); }
+
+        .note {
+            margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+            background: var(--red-soft); color: var(--red-dark); font-size: 13px; line-height: 1.45;
+        }
+        .note a { color: var(--red-dark); font-weight: 700; }
+        footer { text-align: center; font-size: 11px; color: #98a2b3; margin-top: 18px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+                <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>
+            </svg>
+        </div>
+        <div>
+            <div class="brand">DBAAS Emergency Aid</div>
+            <div class="tag">Drone-delivered first response</div>
+        </div>
+    </header>
+
+    <main>
+        <section class="card">
+            <h1>Request emergency help</h1>
+            <p class="lead">Enter your mobile number and press SOS. An operator will verify your request and dispatch a drone to your location.</p>
+
+            <label for="phone">Mobile number</label>
+            <input id="phone" type="tel" inputmode="tel" maxlength="16" required
+                   autocomplete="tel" placeholder="+91 98765 43210">
+            <p id="phone-hint">Enter a valid number (10–15 digits) to enable SOS.</p>
+
+            <div class="loc" id="loc"><span class="dot"></span><span id="location-text">Getting your location…</span></div>
+
+            <div class="sos-wrap">
+                <button id="sos-btn" onclick="sendSOS()" disabled>SOS<small>Request help</small></button>
+            </div>
+        </section>
+
+        <section class="card" id="status-box" role="status" aria-live="polite">
+            <div id="status-icon"></div>
+            <div style="flex:1;min-width:0">
+                <div id="status-text"></div>
+                <div id="status-sub"></div>
+            </div>
+        </section>
+
+        <section class="card" id="map-card">
+            <div class="map-head">
+                <h2>Live tracking</h2>
+                <span class="live" id="live"><span class="dot"></span><span id="live-text">Waiting for drone</span></span>
+            </div>
+            <div id="map"></div>
+            <div class="stats" id="stats"></div>
+            <p class="map-foot">ETA and distance are estimates based on straight-line flight at about 5 m/s.</p>
+        </section>
+
+        <section class="card" id="cpr-card">
+            <h2>While you wait: CPR</h2>
+            <p class="lead">If the person is not responding and not breathing normally, start CPR now. Watch the instructions in a new tab.</p>
+            <a class="cpr-btn" href="https://www.youtube.com/results?search_query=CPR+instructions"
+               target="_blank" rel="noopener noreferrer">Watch CPR instructions ↗</a>
+        </section>
+
+        <p class="note">In a life-threatening emergency, also call <a href="tel:112">112</a>.</p>
+        <footer>Aerobot Research and Innovative Engineering Solutions LLP</footer>
+    </main>
+
+    <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, doc, onSnapshot, serverTimestamp }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+       apiKey: "AIzaSyBcWfSw2RT_w1drNjtDkX7t06i-MrR8NZk",
+       authDomain: "dbaas-sos.firebaseapp.com",
+       projectId: "dbaas-sos",
+       storageBucket: "dbaas-sos.firebasestorage.app",
+       messagingSenderId: "634089178027",
+       appId: "1:634089178027:web:62e81749fee0ee6bcf48ee"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let userLat = null, userLon = null, userAcc = 0;
+    let map = null, userMarker = null, droneMarker = null, polyline = null, droneUnsub = null;
+    let lastDrone = null, firstFixDone = false, locating = false;
+    const $ = id => document.getElementById(id);
+    const SOS_LABEL = 'SOS<small>Request help</small>';
+
+    const svg = d => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+    const ICON = {
+      wait: '<span class="spin"></span>',
+      ok:   svg('<path d="M5 12l5 5L20 7"/>'),
+      warn: svg('<path d="M12 8v5M12 17h.01"/>'),
+      err:  svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+      fly:  svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+    };
+    const TONE = { wait: 'info', fly: 'info', ok: 'ok', warn: 'warn', err: 'err' };
+
+    // ---------- Phone ----------
+    function cleanPhone() {
+      return ($('phone').value || '').replace(/[\s\-()]/g, '');
+    }
+    function phoneValid() {
+      return /^\+?[0-9]{10,15}$/.test(cleanPhone());
+    }
+    function updateButton() {
+      const ok = phoneValid();
+      $('sos-btn').disabled = !ok;
+      $('phone-hint').style.display = ok ? 'none' : 'block';
+    }
+    $('phone').addEventListener('input', updateButton);
+    $('phone').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && phoneValid() && !$('sos-btn').disabled) {
+        e.preventDefault();
+        sendSOS();
+      }
+    });
+    updateButton();
+
+    // ---------- Status helpers ----------
+    function setLoc(cls, text) {
+      $('loc').className = 'loc ' + cls;
+      $('location-text').textContent = text;
+    }
+    function show(kind, text, sub) {
+      $('status-box').className = 'card show ' + TONE[kind];
+      $('status-icon').innerHTML = ICON[kind];
+      $('status-text').textContent = text;
+      $('status-sub').textContent = sub || '';
+    }
+
+    // ---------- Map (created at load so it is always visible) ----------
+    function startMap() {
+      if (map) return;
+      try {
+        map = L.map('map').setView([20.5937, 78.9629], 5); // default view until we have a fix
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© OpenStreetMap', maxZoom: 19
+        }).addTo(map);
+        polyline = L.polyline([], { color: '#d92d20', weight: 3, dashArray: '6 6' }).addTo(map);
+      } catch (e) {
+        console.error('Map failed to load', e);
+        $('live-text').textContent = 'Map unavailable';
+      }
+    }
+    startMap();
+
+    function placeUserMarker() {
+      if (!map || userLat == null) return;
+      if (!userMarker) {
+        userMarker = L.circleMarker([userLat, userLon], {
+          radius: 8, color: '#fff', weight: 3, fillColor: '#1570ef', fillOpacity: 1
+        }).addTo(map).bindTooltip('You', { permanent: true, direction: 'top', offset: [0, -8] });
+      } else {
+        userMarker.setLatLng([userLat, userLon]);
+      }
+      if (!firstFixDone) {
+        map.setView([userLat, userLon], 15);
+        firstFixDone = true;
+      }
+    }
+
+    // ---------- Location ----------
+    function onPosition(pos) {
+      userLat = pos.coords.latitude;
+      userLon = pos.coords.longitude;
+      userAcc = pos.coords.accuracy;
+      setLoc('ok', 'Location acquired · ' + userLat.toFixed(5) + ', ' + userLon.toFixed(5) +
+        ' (±' + Math.round(userAcc) + ' m)');
+      placeUserMarker();
+      if (lastDrone) updateTracker(lastDrone);
+    }
+    function onPositionError(err) {
+      const msg = err && err.code === 1
+        ? 'Location permission denied. Allow location for this site in browser settings, then reload.'
+        : err && err.code === 2
+          ? 'Location unavailable. Turn on GPS / device location.'
+          : 'Location timed out. Move to an open area and try again.';
+      if (userLat == null) setLoc('err', msg);
+      console.warn('Geolocation error', err);
+    }
+    function requestLocation() {
+      if (!navigator.geolocation) {
+        setLoc('err', 'This browser cannot share your location.');
+        return;
+      }
+      // Quick low-accuracy fix first so the map and SOS become usable fast
+      navigator.geolocation.getCurrentPosition(onPosition, onPositionError,
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+      // Then keep refining in the background
+      navigator.geolocation.watchPosition(onPosition, onPositionError,
+        { enableHighAccuracy: true, timeout: 30000, maximumAge: 10000 });
+    }
+    requestLocation();
+
+    function getPositionOnce() {
+      return new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject,
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+      });
+    }
+
+    // ---------- Distance / ETA ----------
+    function fmtDist(m) {
+      return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m) + ' m';
+    }
+    function calcDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371000, r = Math.PI / 180;
+      const dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function updateTracker(d) {
+      if (!d || !isFinite(d.lat) || !isFinite(d.lon)) {
+        $('stats').innerHTML = '';
+        return;
+      }
+      let distText = '—', etaText = '—';
+      if (userLat != null) {
+        const dist = calcDistance(d.lat, d.lon, userLat, userLon);
+        distText = fmtDist(dist);
+        if (d.state === 'LANDED') etaText = 'Arrived';
+        else if (d.state === 'FLYING' || d.state === 'LANDING') {
+          const s = Math.round(dist / 5);
+          etaText = s >= 90 ? '~' + Math.round(s / 60) + ' min' : '~' + s + ' s';
+        } else etaText = 'Not launched';
+      }
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      $('stats').innerHTML =
+        '<div class="stat"><span>Distance</span><b>' + distText + '</b></div>' +
+        '<div class="stat"><span>ETA</span><b>' + etaText + '</b></div>' +
+        '<div class="stat"><span>Updated</span><b>' + time + '</b></div>';
+      $('live').classList.add('on');
+      $('live-text').textContent = 'Live';
+    }
+
+    // ---------- SOS ----------
+    async function sendSOS() {
+      if (locating) return;
+      if (!phoneValid()) {
+        show('warn', 'Check your phone number', 'Enter 10 to 15 digits.');
+        updateButton();
+        return;
+      }
+
+      // If we don't have a location yet, try once more before giving up
+      if (userLat == null || userLon == null) {
+        locating = true;
+        show('wait', 'Getting your location…', 'Keep this page open. This can take a few seconds.');
+        try {
+          onPosition(await getPositionOnce());
+        } catch (e) {
+          locating = false;
+          show('warn', 'Location needed', 'Allow location access for this site, then press SOS again.');
+          return;
+        }
+        locating = false;
+      }
+
+      const btn = $('sos-btn');
+      btn.disabled = true;
+      btn.innerHTML = 'Sending…';
+      $('phone').disabled = true;
+      show('wait', 'Sending SOS…');
+      try {
+        if (!auth.currentUser) await signInAnonymously(auth);
+        const ref = await addDoc(collection(db, "sos"), {
+          uid: auth.currentUser.uid,
+          lat: userLat,
+          lon: userLon,
+          accuracy: userAcc,
+          phone: cleanPhone(),
+          status: 'pending',
+          createdAt: serverTimestamp()
+        });
+        btn.innerHTML = 'Sent';
+        show('wait', 'SOS received', 'An operator is verifying your request. Keep your phone nearby.');
+        watchSOS(ref.id, btn);
+      } catch (e) {
+        console.error('SOS send failed', e);
+        show('err', 'Could not send SOS', 'Check your internet connection and try again.');
+        $('phone').disabled = false;
+        btn.innerHTML = SOS_LABEL;
+        updateButton();
+      }
+    }
+    window.sendSOS = sendSOS;
+
+    function watchSOS(id, btn) {
+      onSnapshot(doc(db, "sos", id), snap => {
+        if (!snap.exists()) return;
+        const s = snap.data().status;
+        if (s === 'pending') {
+          show('wait', 'SOS received', 'An operator is verifying your request. Keep your phone nearby.');
+        } else if (s === 'accepted') {
+          show('ok', 'Request accepted', 'A drone is being prepared.');
+          if (!droneUnsub) watchDrone();
+        } else if (s === 'rejected') {
+          show('warn', 'Request not accepted', 'Please call local emergency services on 112.');
+          $('phone').disabled = false;
+          btn.innerHTML = SOS_LABEL;
+          updateButton();
+        }
+      }, err => console.error('SOS listener failed', err));
+    }
+
+    // ---------- Drone tracker ----------
+    function watchDrone() {
+      droneUnsub = onSnapshot(doc(db, "public_status", "drone01"), snap => {
+        if (!snap.exists()) return;
+        const d = snap.data();
+        if (d.location && typeof d.location.latitude === 'number') {
+          d.lat = d.location.latitude;
+          d.lon = d.location.longitude;
+        }
+        const state = d.state;
+        if (state === 'FLYING') show('fly', 'Drone en route', 'Stay where you are and keep the area clear.');
+        else if (state === 'LANDING') show('fly', 'Drone landing', 'Stand at least 10 m away until the propellers stop.');
+        else if (state === 'LANDED') show('ok', 'Drone has arrived', 'Aid has been delivered.');
+        else if (state === 'FAILED') show('err', 'Drone problem', 'The operator has been alerted. Please call 112.');
+        else show('wait', 'Preparing drone…', 'Your request is accepted. Launch will start shortly.');
+
+        if (!isFinite(d.lat) || !isFinite(d.lon) || !map) return;
+        lastDrone = { lat: d.lat, lon: d.lon, state };
+
+        if (!droneMarker) {
+          droneMarker = L.circleMarker([d.lat, d.lon], {
+            radius: 8, color: '#fff', weight: 3, fillColor: '#d92d20', fillOpacity: 1
+          }).addTo(map).bindTooltip('Drone', { permanent: true, direction: 'top', offset: [0, -8] });
+        } else {
+          droneMarker.setLatLng([d.lat, d.lon]);
+        }
+        polyline.addLatLng([d.lat, d.lon]);
+        updateTracker(lastDrone);
+
+        if (userLat != null) {
+          map.fitBounds([[d.lat, d.lon], [userLat, userLon]], { padding: [30, 30], maxZoom: 17 });
+        } else {
+          map.setView([d.lat, d.lon], 15);
+        }
+      }, err => console.error('Drone listener failed', err));
+    }
+    </script>
+</body>
+</html>

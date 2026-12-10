@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBAAS · Operator Console</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--line:#e2e7ee;--text:#0f172a;--muted:#64748b;--brand:#1d4ed8;
+ --ok:#15803d;--ok-bg:#e7f6ec;--warn:#b45309;--warn-bg:#fdf2e1;--bad:#b91c1c;--bad-bg:#fdecec;--info:#1d4ed8;--info-bg:#e8effd;--mute-bg:#eef1f5}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+h1,h2{margin:0;font-weight:600}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;padding:8px 14px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin:4px 0 14px}
+input:focus{outline:2px solid #bfd3fb;border-color:var(--brand)}
+label{font-size:13px;font-weight:600;color:#334155}
+.muted{color:var(--muted)}.small{font-size:12px}.mono{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace}
+.empty{color:var(--muted);padding:18px 16px;text-align:center}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.login-card{width:360px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:32px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+.logo{display:inline-block;background:#0f172a;color:#fff;font-weight:700;letter-spacing:.08em;padding:4px 10px;border-radius:6px;font-size:12px;margin-bottom:14px}
+.login-card h1{font-size:20px}.login-card p{margin:4px 0 22px}
+.btn-primary{width:100%;background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600;padding:10px}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
+/* top bar */
+#app{display:none}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 24px;background:#0f172a;color:#e2e8f0}
+.brand{font-weight:700;letter-spacing:.06em}.brand span{font-weight:400;letter-spacing:0;color:#94a3b8;margin-left:8px}
+.spacer{flex:1}.who{color:#94a3b8;font-size:13px}
+header button{background:transparent;color:#e2e8f0;border-color:#334155;padding:6px 12px}
+#banner{display:none;padding:10px 24px;font-weight:600;color:#fff}
+#banner.lost{background:#b45309}#banner.fail{background:#b91c1c}
+/* badges */
+.badge,.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.pill{padding:4px 11px}.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.b-ok{background:var(--ok-bg);color:var(--ok)}.b-warn{background:var(--warn-bg);color:var(--warn)}
+.b-bad{background:var(--bad-bg);color:var(--bad)}.b-info{background:var(--info-bg);color:var(--info)}.b-mute{background:var(--mute-bg);color:#475569}
+/* layout */
+main{display:grid;grid-template-columns:300px minmax(0,1fr) 360px;gap:16px;padding:16px 24px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media(max-width:1250px){main{grid-template-columns:280px minmax(0,1fr)}.col.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}}
+@media(max-width:780px){main{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card-h h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.card-b{padding:14px 16px}
+/* request list */
+#rows{max-height:calc(100vh - 150px);overflow:auto}
+.req{padding:12px 16px;border-bottom:1px solid var(--line);border-left:3px solid transparent;cursor:pointer}
+.req:hover{background:#f8fafc}.req.sel{background:#eef3fe;border-left-color:var(--brand)}
+.req-top{display:flex;justify-content:space-between;align-items:center}
+.req-phone{font-weight:600;margin:6px 0 2px}
+/* map + points */
+#map{height:380px}
+.pts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.pts{grid-template-columns:1fr}}
+.pt{border:1px solid var(--line);border-radius:10px;padding:12px}
+.pt-h{display:flex;align-items:center;gap:8px;font-weight:600}
+.tag{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;color:#fff;font-weight:700;font-size:12px}
+.pa .tag{background:#dc2626}.pb .tag{background:var(--brand)}
+.pt-coord{font-size:15px;margin:8px 0 2px}
+.maplink{display:inline-block;margin-top:6px;font-size:12px;color:var(--brand);text-decoration:none;font-weight:600}
+.dist{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px}
+.dist-top{display:flex;justify-content:space-between;align-items:baseline}
+.dist-top strong{font-size:20px}.t-ok{color:var(--ok)}.t-bad{color:var(--bad)}
+.bar{height:6px;background:var(--mute-bg);border-radius:999px;margin:8px 0 6px;overflow:hidden}
+.bar>div{height:100%}.f-ok{background:var(--ok)}.f-bad{background:var(--bad)}
+/* checklist + actions */
+.ck{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #f0f2f6}
+.ck:last-child{border-bottom:0}
+.ck-ic{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;margin-top:1px}
+.ck.ok .ck-ic{background:var(--ok-bg);color:var(--ok)}.ck.soft .ck-ic{background:var(--warn-bg);color:var(--warn)}
+.ck.bad .ck-ic{background:var(--bad-bg);color:var(--bad)}.ck.bad .ck-t{color:var(--bad);font-weight:600}
+.actions{display:flex;gap:10px;margin-top:14px}
+#acc{flex:1;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700;padding:11px}
+#rej{flex:1;color:var(--bad);border-color:#f1c3c3;font-weight:700;padding:11px}
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+#msg{font-size:13px;font-weight:600;margin-top:6px}
+/* key/value */
+.kv{display:grid;grid-template-columns:110px 1fr;gap:7px 12px}
+.kv .k{color:var(--muted)}.kv .v{word-break:break-word}
+.leaflet-tooltip{font-weight:600;font-size:12px}
+</style></head><body>
+
+<div id="login"><div class="login-card">
+ <div class="logo">DBAAS</div>
+ <h1>Operator sign in</h1><p class="muted">Drone SOS mission control</p>
+ <label for="em">Email</label><input id="em" type="email" autocomplete="username">
+ <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+ <button id="go" class="btn-primary">Sign in</button>
+ <div id="lerr" class="err"></div>
+</div></div>
+
+<div id="app">
+ <header>
+  <div class="brand">DBAAS<span>Operator Console</span></div>
+  <span id="dstate" class="pill b-mute"><span class="dot"></span><span id="dstateTxt">Jetson: no data</span></span>
+  <span id="estate" class="pill b-mute"><span class="dot"></span><span id="estateTxt">Controller: no data</span></span>
+  <div class="spacer"></div>
+  <span id="who" class="who"></span><button id="out">Sign out</button>
+ </header>
+ <div id="banner"></div>
+ <main>
+  <section class="col">
+   <div class="card">
+    <div class="card-h"><h2>SOS requests</h2><span id="count" class="badge b-mute">0 pending</span></div>
+    <div id="rows"></div>
+   </div>
+  </section>
+  <section class="col">
+   <div class="card"><div id="map"></div></div>
+   <div class="card">
+    <div class="card-h"><h2>Mission points</h2></div>
+    <div class="card-b" id="points"></div>
+   </div>
+  </section>
+  <section class="col side">
+   <div class="card">
+    <div class="card-h"><h2>Pre-flight checklist</h2><span id="bench" class="badge b-warn">Bench mode</span></div>
+    <div class="card-b">
+     <div id="chk"></div>
+     <div class="actions"><button id="acc" disabled>Accept &amp; upload</button><button id="rej" disabled>Reject</button></div>
+     <div id="hint" class="hint"></div><div id="msg"></div>
+    </div>
+   </div>
+   <div class="card">
+    <div class="card-h"><h2>Mission acknowledgement</h2><span id="ackBadge" class="badge b-mute">Idle</span></div>
+    <div class="card-b" id="missionAck"></div>
+   </div>
+   <div class="card" id="elrsCard">
+    <div class="card-h"><h2>Controller telemetry · ELRS</h2><span><button id="boxerBtn" style="padding:3px 10px;font-size:12px">Connect Boxer</button> <span id="eBadge" class="badge b-mute">No data</span></span></div>
+    <div class="card-b" id="elrs"></div>
+   </div>
+   <div class="card">
+    <div class="card-h"><h2>Jetson telemetry · until upload</h2></div>
+    <div class="card-b" id="drone"></div>
+   </div>
+  </section>
+ </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,query,orderBy,limit,onSnapshot,doc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// ===== SETTINGS =====
+const firebaseConfig={
+       apiKey: "AIzaSyBcWfSw2RT_w1drNjtDkX7t06i-MrR8NZk",
+       authDomain: "dbaas-sos.firebaseapp.com",
+       projectId: "dbaas-sos",
+       storageBucket: "dbaas-sos.firebasestorage.app",
+       messagingSenderId: "634089178027",
+       appId: "1:634089178027:web:62e81749fee0ee6bcf48ee"};
+const HOME={lat:13.0262757,lon:80.0196648};   // map start only
+const RADIUS_M=1000, MIN_BATTERY=60;          // manual 1 km check: A (SOS) must be within RADIUS_M of B (drone)
+const BENCH_MODE=true;               // true: drone telemetry checks warn but do NOT block Accept. Set false before real use.
+const MISSION_TTL_MIN=10;
+const FLIGHT_WINDOW_MIN=60;          // after an upload, Jetson loss counts as "in flight" (expected) for this long
+const ELRS_STALE_S=5;                // controller telemetry older than this (s) = lost. Needs Chrome/Edge and the page on http://localhost or https
+const CARTO_KEY="";                  // free key from carto.com/basemaps/apikey. Empty = OpenStreetMap tiles (need the page served over http/https, e.g. Firebase Hosting)
+// ====================
+
+const auth=getAuth(initializeApp(firebaseConfig)), db=getFirestore();
+const $=id=>document.getElementById(id);
+let sos=[], sel=null, tel=null, elrs=null, listErr="", map, mk={}, circle, link, fitted=null;
+
+function dist(a,b,c,d){const p=Math.PI/180,x=Math.sin((c-a)*p/2)**2+Math.cos(a*p)*Math.cos(c*p)*Math.sin((d-b)*p/2)**2;return 12742000*Math.asin(Math.sqrt(x));}
+// Age in seconds. A missing, unreadable or future (>30 s ahead) time counts as stale (Infinity).
+const ageS=iso=>{if(!iso)return Infinity;const a=(Date.now()-new Date(iso).getTime())/1000;return (isNaN(a)||a<-30)?Infinity:a;};
+const tsMs=t=>t&&t.toMillis?t.toMillis():0;
+const isNum=v=>typeof v==="number"&&isFinite(v);
+const fmt=(lat,lon)=>`${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+const STATUS_CLS={pending:"b-warn",accepted:"b-ok",rejected:"b-bad"};
+
+// Drone position = lat/lon written by drone_to_firebase.py (removed when there is no GPS fix). null if missing.
+function tpos(){return tel&&isNum(tel.lat)&&isNum(tel.lon)?{lat:tel.lat,lon:tel.lon}:null;}
+// Controller position = ELRS telemetry via the Boxer USB (read in this page via Web Serial, below). Never mixed into tel (Jetson). 0,0 = no fix.
+function epos(){return elrs&&isNum(elrs.lat)&&isNum(elrs.lon)&&(elrs.lat||elrs.lon)?{lat:elrs.lat,lon:elrs.lon}:null;}
+// ===== Boxer USB-C (EdgeTX USB-VCP = Telem Mirror) -> CRSF telemetry, read in the page via Web Serial =====
+let boxerPort=null, boxerMsg="";
+const crc8=a=>{let c=0;for(const b of a){c^=b;for(let i=0;i<8;i++)c=c&0x80?((c<<1)^0xD5)&0xFF:(c<<1)&0xFF;}return c;};
+function crsfFrames(buf){   // pops complete CRC-valid frames [addr][len][type][payload][crc] off buf -> [[type, DataView]]
+  const out=[];
+  while(buf.length>=4){const n=buf[1];
+    if(n<2||n>62){buf.shift();continue;}
+    if(buf.length<n+2)break;
+    const body=buf.slice(2,n+2);
+    if(crc8(body.slice(0,-1))===body[n-1]){out.push([body[0],new DataView(Uint8Array.from(body.slice(1,-1)).buffer)]);buf.splice(0,n+2);}
+    else buf.shift();}
+  return out;}
+function crsfDecode(t,v){   // CRSF is big-endian
+  const L=v.byteLength,u8=i=>v.getUint8(i),s8=i=>v.getInt8(i),u16=i=>v.getUint16(i),s16=i=>v.getInt16(i);
+  if(t===0x02&&L>=15)return{lat:v.getInt32(0)/1e7,lon:v.getInt32(4)/1e7,gspd_kmh:u16(8)/10,hdg_deg:u16(10)/100,gps_alt_m:u16(12)-1000,sats:u8(14)};
+  if(t===0x07&&L>=2)return{vspd_ms:s16(0)/100};
+  if(t===0x08&&L>=8)return{volt:u16(0)/10,amp:u16(2)/10,mah:(u8(4)<<16)|(u8(5)<<8)|u8(6),pct:u8(7)};
+  if(t===0x09&&L>=2){const r=u16(0);return{baro_alt_m:r&0x8000?(r&0x7FFF):(r-10000)/10};}
+  // ELRS sends RSSI as negative int8 dBm; CRSF spec says positive (dBm * -1). -abs() fits both.
+  if(t===0x14&&L>=10)return{rx_rssi_dbm:-Math.abs(u8(4)?s8(1):s8(0)),rx_lq:u8(2),rx_snr:s8(3),tx_rssi_dbm:-Math.abs(s8(7)),tx_lq:u8(8)};
+  if(t===0x1E&&L>=6){const d=x=>Math.round(x*0.05729578)/10;return{pitch_deg:d(s16(0)),roll_deg:d(s16(2)),yaw_deg:d(s16(4))};}   // 100 µrad -> deg
+  if(t===0x21){let m="";for(let i=0;i<L&&u8(i);i++)m+=String.fromCharCode(u8(i));return{mode:m.replace(/\*+$/,""),armed:!m.endsWith("*")};}   // ArduPilot adds * while disarmed
+  return null;}
+async function boxerRead(port){
+  if(boxerPort)return;
+  try{await port.open({baudRate:115200});}catch(e){boxerMsg="Can't open the Boxer port: "+e.message+" (is another program using it?)";render();return;}   // USB VCP: baud ignored
+  boxerPort=port;boxerMsg="";render();
+  const buf=[];
+  while(port.readable){const rd=port.readable.getReader();
+    try{for(;;){const{value,done}=await rd.read();if(done)break;
+      for(const b of value)buf.push(b);
+      for(const[t,v]of crsfFrames(buf)){const d=crsfDecode(t,v);if(!d)continue;
+        elrs=Object.assign(elrs||{},d);if(t===0x02)elrs.t=Date.now()/1000;}}}   // age = time since last GPS frame
+    catch(e){boxerMsg="Boxer disconnected ("+e.message+")";}
+    finally{rd.releaseLock();}}
+  try{await port.close();}catch(e){}
+  boxerPort=null;render();}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function mapLink(lat,lon){const a=el("a","maplink","Open in Google Maps ↗");a.href=`https://www.google.com/maps?q=${lat},${lon}`;a.target="_blank";a.rel="noopener";return a;}
+function kv(box,rows){const g=el("div","kv");rows.forEach(([k,v])=>g.append(el("div","k",k),el("div","v",v==null||v===""?"—":String(v))));box.append(g);}
+function when(v){if(!v)return "—";const d=v.toDate?v.toDate():new Date(v);return isNaN(d)?String(v):d.toLocaleString();}
+
+function checks(s){
+  const age=ageS(tel&&tel.time), online=age<10;
+  const c=[]; const add=(t,ok,soft)=>c.push({t,ok,soft});
+  const dp=tpos(), d=dp&&online?dist(dp.lat,dp.lon,s.lat,s.lon):NaN;
+  add("Request is pending",s.status==="pending");
+  add("Phone number present",!!s.phone);
+  add("Request is fresh (< 10 min)",Date.now()-tsMs(s.createdAt)<600000);
+  add(`A within ${RADIUS_M} m of B (${isFinite(d)?Math.round(d)+" m":"drone position not live"})`,isFinite(d)&&d<=RADIUS_M);   // always blocks
+  add(`Drone online (${isFinite(age)?age.toFixed(0)+" s ago":"no data"})`,online,true);
+  add(`Drone state IDLE (${tel?tel.state:"?"})`,online&&tel.state==="IDLE",true);
+  add(`Battery ≥ ${MIN_BATTERY}% (${tel&&isNum(tel.battery_pct)?tel.battery_pct+"%":"?"})`,online&&tel.battery_pct>=MIN_BATTERY,true);
+  add(`GPS 3D fix, 8+ satellites (${tel?(tel.gps_fix??"?")+" / "+(tel.sats??"?"):"?"})`,online&&tel.gps_fix>=3&&tel.sats>=8,true);
+  add("All 3 ToF sensors valid",online&&[tel.tof_front,tel.tof_left,tel.tof_right].every(v=>typeof v==="number"&&v>0),true);
+  return c;
+}
+
+function renderHeader(p,age,live,ep,eAge,eLive,flight){
+  let label="no data",cls="b-mute";
+  if(tel){if(!live){label=flight?"offline (expected after upload)":"link lost";cls=flight?"b-mute":"b-bad";}else if(tel.state==="FAILED"){label="failed";cls="b-bad";}
+    else{label=tel.state||"online";cls=tel.state==="IDLE"?"b-ok":"b-info";}}
+  $("dstate").className="pill "+cls;$("dstateTxt").textContent="Jetson: "+label;
+  $("estate").className="pill "+(eLive?"b-ok":elrs?"b-bad":"b-mute");$("estateTxt").textContent="Controller: "+(eLive?"live":elrs?"lost":"no data");
+  const b=$("banner"), ps=p?fmt(p.lat,p.lon):"unknown"; b.style.display="none";
+  if(flight&&!eLive){b.className="fail";b.textContent=elrs?`Controller telemetry lost — last ELRS position ${ep?fmt(ep.lat,ep.lon):"unknown"}, ${isFinite(eAge)?Math.round(eAge)+" s":"(time unknown)"} ago`
+      :"Mission uploaded but no controller telemetry — plug in the Boxer (USB Serial) and click Connect Boxer";b.style.display="block";}
+  else if(tel&&!live&&!flight){b.className="lost";b.textContent=`Link lost — last telemetry ${isFinite(age)?Math.round(age)+" s":"(time unknown)"} ago at ${ps}`;b.style.display="block";}
+  else if(tel&&tel.state==="FAILED"){b.className="fail";b.textContent=`Drone failed: ${tel.reason||"no reason given"} — last position ${ps}`;b.style.display="block";}
+}
+
+function renderList(p,live){
+  const rows=$("rows");rows.textContent="";
+  $("count").textContent=sos.filter(x=>x.status==="pending").length+" pending";
+  if(listErr){rows.append(el("div","empty",listErr));return;}
+  if(!sos.length){rows.append(el("div","empty","No SOS requests yet."));return;}
+  sos.forEach(s=>{
+    const d=el("div","req"+(sel===s.id?" sel":"")), top=el("div","req-top"), ms=tsMs(s.createdAt);
+    top.append(el("span","badge "+(STATUS_CLS[s.status]||"b-mute"),String(s.status||"unknown")),
+               el("span","muted small",ms?new Date(ms).toLocaleString([],{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"—"));
+    const hasA=isNum(s.lat)&&isNum(s.lon);
+    d.append(top,el("div","req-phone",s.phone||"(no phone)"),
+      el("div","muted small mono",hasA?fmt(s.lat,s.lon)+(p&&live?` · ${Math.round(dist(p.lat,p.lon,s.lat,s.lon))} m`:""):"no location"));
+    d.onclick=()=>{sel=s.id;render();};
+    rows.append(d);
+  });
+}
+
+function renderMap(s,p,live,ep,eLive){
+  if(!map)return;
+  if(ep)mk.elrs.setLatLng([ep.lat,ep.lon]).setStyle({fillColor:eLive?"#059669":"#94a3b8"}).addTo(map);else mk.elrs.remove();
+  if(p){mk.drone.setLatLng([p.lat,p.lon]).addTo(map);if(live)circle.setLatLng([p.lat,p.lon]).addTo(map);}
+  const hasA=s&&isNum(s.lat)&&isNum(s.lon);
+  if(hasA)mk.sos.setLatLng([s.lat,s.lon]).addTo(map);else mk.sos.remove();
+  if(hasA&&p)link.setLatLngs([[p.lat,p.lon],[s.lat,s.lon]]).addTo(map);else link.remove();
+  if(hasA&&fitted!==s.id){fitted=s.id;
+    if(p)map.fitBounds([[s.lat,s.lon],[p.lat,p.lon]],{padding:[60,60],maxZoom:16});else map.setView([s.lat,s.lon],15);}
+}
+
+function renderPoints(s,p,age,live){
+  const box=$("points");box.textContent="";
+  if(!s){box.append(el("div","empty","Select an SOS request to see point A (SOS) and point B (drone)."));return;}
+  const tile=(cls,tag,title,lat,lon,meta)=>{
+    const t=el("div","pt "+cls),h=el("div","pt-h");h.append(el("span","tag",tag),el("span","",title));t.append(h);
+    const has=isNum(lat)&&isNum(lon);
+    t.append(el("div","pt-coord"+(has?" mono":" muted"),has?fmt(lat,lon):"Not received"),el("div","muted small",meta));
+    if(has)t.append(mapLink(lat,lon));
+    return t;};
+  const g=el("div","pts");
+  g.append(tile("pa","A","SOS location",s.lat,s.lon,isNum(s.accuracy)?`Phone GPS ±${Math.round(s.accuracy)} m`:"Phone accuracy unknown"),
+           tile("pb","B","Drone position",p&&p.lat,p&&p.lon,
+             tel?`Fix ${tel.gps_fix??"?"} · ${tel.sats??"?"} sats · ${isFinite(age)?Math.round(age)+" s ago":"time unknown"}${live?"":" · NOT LIVE"}`:"No telemetry from the Jetson"));
+  const d=p&&isNum(s.lat)&&isNum(s.lon)?dist(p.lat,p.lon,s.lat,s.lon):NaN, ok=live&&isFinite(d)&&d<=RADIUS_M;
+  const w=el("div","dist"),top=el("div","dist-top"),bar=el("div","bar"),fill=el("div",ok?"f-ok":"f-bad");
+  top.append(el("span","","Distance A → B"),el("strong",ok?"t-ok":"t-bad",isFinite(d)?Math.round(d)+" m":"Unknown"));
+  fill.style.width=isFinite(d)?Math.min(100,d/RADIUS_M*100)+"%":"0%";bar.append(fill);
+  w.append(top,bar,el("div","muted small",!live?"Drone position is not live, so the distance cannot be confirmed."
+    :ok?`Within the ${RADIUS_M} m limit.`:`Outside the ${RADIUS_M} m limit — do not accept.`));
+  box.append(g,w);
+  if(s.userConfirmed){
+    const c=el("div","dist");c.style.borderColor="#15803d";c.style.background="var(--ok-bg)";
+    c.append(el("strong","t-ok","User confirmed: aid is back in the drone and the drone is ready to fly"),
+             el("div","muted small","Confirmed "+when(s.confirmedAt)));
+    box.append(c);
+  }
+}
+
+function renderChecks(s){
+  const chk=$("chk");chk.textContent="";$("hint").textContent="";
+  $("acc").disabled=$("rej").disabled=true;$("bench").style.display=BENCH_MODE?"":"none";
+  if(!s){chk.append(el("div","empty","Select a request."));return;}
+  const c=checks(s);
+  c.forEach(x=>{const st=x.ok?"ok":(x.soft&&BENCH_MODE?"soft":"bad"),r=el("div","ck "+st);
+    r.append(el("span","ck-ic",x.ok?"✓":st==="soft"?"!":"✕"),el("span","ck-t",x.t));chk.append(r);});
+  const blocking=c.filter(x=>!x.ok&&!(x.soft&&BENCH_MODE));
+  $("acc").disabled=blocking.length>0||s.status!=="pending";$("rej").disabled=s.status!=="pending";
+  $("hint").textContent=s.status!=="pending"?`This request is already ${s.status}.`
+    :blocking.length?"Accept is blocked: "+blocking[0].t
+    :BENCH_MODE?"Bench mode: drone checks are warnings only.":"All checks passed.";
+}
+
+function renderMissionAck(){
+  const box=$("missionAck"),bd=$("ackBadge");box.textContent="";
+  if(!tel||!tel.mission_ack_id){bd.className="badge b-mute";bd.textContent="Idle";
+    box.append(el("div","empty","Waiting for Jetson acknowledgement…"));return;}
+  const st=String(tel.mission_ack_status||"—"),fc=String(tel.mission_ack_fc_status||"");
+  bd.className="badge "+(/UPLOADED/.test(st)?"b-ok":/DRY/.test(st)?"b-info":/FAIL|REJECT|ERROR|TIMEOUT|REFUSED|NO_/.test(st+fc)?"b-bad":"b-warn");
+  bd.textContent=st;
+  kv(box,[["Mission ID",tel.mission_ack_id],["Flight controller",fc],["Detail",tel.mission_ack_reason],["Updated",when(tel.mission_ack_updated_at)]]);
+}
+
+function renderDrone(p,age,live){
+  const box=$("drone");box.textContent="";
+  if(!tel){box.append(el("div","empty","No telemetry from the Jetson yet."));return;}
+  kv(box,[["State",tel.state],
+    ["Last update",isFinite(age)?`${Math.round(age)} s ago${live?"":" (not live)"}`:"unknown"],
+    ["Position",p?fmt(p.lat,p.lon):null],
+    ["GPS",`fix ${tel.gps_fix??"?"} · ${tel.sats??"?"} sats${isNum(tel.hdop)?" · HDOP "+tel.hdop:""}`],
+    ["Battery",(isNum(tel.battery_pct)?tel.battery_pct+"%":"—")+(isNum(tel.voltage)?` · ${tel.voltage} V`:"")],
+    ["Mode",(tel.mode||"—")+(tel.armed===true?" · ARMED":tel.armed===false?" · disarmed":"")]]);
+}
+
+function renderElrs(s,ep,eAge,eLive,flight){
+  const box=$("elrs"),bd=$("eBadge"),e=elrs;box.textContent="";$("elrsCard").style.order=flight?-1:"";   // in flight: top of the column
+  bd.className="badge "+(eLive?"b-ok":e?"b-bad":"b-mute");bd.textContent=(eLive?"Live":e?"Lost":"No data")+(flight?" · primary":"");
+  const btn=$("boxerBtn");btn.style.display=boxerPort?"none":"";
+  if(!("serial" in navigator)){btn.style.display="none";box.append(el("div","empty","This browser can't read USB serial. Open the page in Chrome or Edge via http://localhost:8000 or https."));return;}
+  if(boxerMsg)box.append(el("div","empty t-bad",boxerMsg));
+  if(!e){box.append(el("div","empty",boxerPort?"Boxer connected — waiting for telemetry…":"Plug in the Boxer (USB Serial / VCP), click Connect Boxer and pick its COM port."));return;}
+  const n=(v,u,d=1)=>isNum(v)?v.toFixed(d)+u:"?";
+  kv(box,[["Last update",isFinite(eAge)?`${eAge.toFixed(1)} s ago${eLive?"":" (not live)"}`:"unknown"],
+    ["Position",ep?fmt(ep.lat,ep.lon):"no GPS fix"],
+    ["GPS",`${e.sats??"?"} sats · ${n(e.gspd_kmh," km/h")} · ${n(e.gps_alt_m," m AMSL",0)}`],
+    ["Altitude",`${n(e.baro_alt_m," m")} (baro) · climb ${n(e.vspd_ms," m/s")}`],
+    ["Attitude",`R ${n(e.roll_deg,"°")} · P ${n(e.pitch_deg,"°")} · Y ${n(e.yaw_deg,"°",0)}`],
+    ["Mode",(e.mode||"—")+(e.armed===true?" · ARMED":e.armed===false?" · disarmed":"")],
+    ["Battery",`${n(e.volt," V")} · ${e.pct??"?"}%`],
+    ["Radio link",`LQ ${e.rx_lq??"?"}% up / ${e.tx_lq??"?"}% down · ${e.rx_rssi_dbm??"?"} dBm`],
+    ["Distance to A",ep&&s&&isNum(s.lat)&&isNum(s.lon)?Math.round(dist(ep.lat,ep.lon,s.lat,s.lon))+" m":null]]);
+  if(ep)box.append(mapLink(ep.lat,ep.lon));
+}
+
+function render(){
+  const p=tpos(), age=ageS(tel&&tel.time), live=!!tel&&age<10, s=sos.find(x=>x.id===sel);
+  const ep=epos(), eAge=elrs&&isNum(elrs.t)?Date.now()/1000-elrs.t:Infinity, eLive=eAge<ELRS_STALE_S;
+  // Flight phase: mission uploaded and the Jetson has gone offline (no internet in flight) -> ELRS is the only live source.
+  const ackMs=Number(String(tel&&tel.mission_ack_id||"").replace(/^m_/,""));   // mission ids are "m_<ms>", made by this page
+  const flight=!live&&/^UPLOADED/.test(String(tel&&tel.mission_ack_status||""))&&Date.now()-ackMs<FLIGHT_WINDOW_MIN*60000;
+  renderHeader(p,age,live,ep,eAge,eLive,flight);renderList(p,live);renderMap(s,p,live,ep,eLive);renderPoints(s,p,age,live);
+  renderChecks(s);renderMissionAck();renderElrs(s,ep,eAge,eLive,flight);renderDrone(p,age,live);
+}
+setInterval(render,1000);
+if("serial" in navigator){   // reconnect automatically to a port this page was allowed before
+  $("boxerBtn").onclick=()=>navigator.serial.requestPort().then(boxerRead).catch(()=>{});
+  navigator.serial.addEventListener("connect",e=>boxerRead(e.target));
+  navigator.serial.getPorts().then(ps=>{if(ps.length===1)boxerRead(ps[0]);});
+}
+
+$("go").onclick=()=>{$("lerr").textContent="";signInWithEmailAndPassword(auth,$("em").value,$("pw").value).catch(e=>$("lerr").textContent=e.code);};
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("go").click()};
+$("out").onclick=()=>signOut(auth);
+
+let unsubs=[];
+onAuthStateChanged(auth,user=>{ const u=user&&!user.isAnonymous?user:null;
+  unsubs.forEach(f=>f());unsubs=[];
+  $("login").style.display=u?"none":"flex";$("app").style.display=u?"block":"none";
+  if(!u)return;
+  $("who").textContent=u.email;initMap();
+  unsubs.push(onSnapshot(query(collection(db,"sos"),orderBy("createdAt","desc"),limit(30)),s=>{
+    listErr="";sos=s.docs.map(d=>({id:d.id,...d.data()}));render();
+  },e=>{listErr="Read error: "+e.code+" (is this the operator email in the rules?)";render();}));
+  unsubs.push(onSnapshot(doc(db,"status","drone01"),s=>{tel=s.exists()?s.data():null;render();},e=>console.error(e)));
+});
+
+function initMap(){
+  if(map){setTimeout(()=>map.invalidateSize(),0);return;}
+  map=L.map("map").setView([HOME.lat,HOME.lon],14);
+  L.tileLayer(CARTO_KEY?`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${CARTO_KEY}`:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {maxZoom:19,attribution:CARTO_KEY?"© OpenStreetMap contributors © CARTO":"© OpenStreetMap contributors"}).addTo(map);
+  circle=L.circle([HOME.lat,HOME.lon],{radius:RADIUS_M,color:"#1d4ed8",weight:1.5,dashArray:"6 6",fillOpacity:.04});
+  link=L.polyline([],{color:"#475569",weight:2,dashArray:"4 6"});
+  mk.sos=L.circleMarker([HOME.lat,HOME.lon],{radius:8,color:"#fff",weight:2,fillColor:"#dc2626",fillOpacity:1}).bindTooltip("A · SOS",{permanent:true,direction:"top",offset:[0,-8]});
+  mk.drone=L.circleMarker([HOME.lat,HOME.lon],{radius:8,color:"#fff",weight:2,fillColor:"#1d4ed8",fillOpacity:1}).bindTooltip("B · Drone",{permanent:true,direction:"top",offset:[0,-8]});
+  mk.elrs=L.circleMarker([HOME.lat,HOME.lon],{radius:7,color:"#fff",weight:2,fillColor:"#059669",fillOpacity:1}).bindTooltip("C · Controller (ELRS)",{permanent:true,direction:"bottom",offset:[0,8]});
+  setTimeout(()=>map.invalidateSize(),0);
+}
+
+async function review(accept){
+  const s=sos.find(x=>x.id===sel);if(!s)return;
+  if(!confirm(`${accept?"ACCEPT":"REJECT"} SOS from ${s.phone}?`))return;
+  try{
+    const b=writeBatch(db);
+    if(accept){
+      b.set(doc(db,"missions","drone01"),{mission_id:"m_"+Date.now(),sos_id:s.id,land_lat:s.lat,land_lon:s.lon,
+        expires:new Date(Date.now()+MISSION_TTL_MIN*60000).toISOString().replace(/\.\d+Z$/,"Z"),created:serverTimestamp()});
+    }
+    b.update(doc(db,"sos",s.id),{status:accept?"accepted":"rejected",reviewedAt:serverTimestamp()});
+    await b.commit();$("msg").className=accept?"t-ok":"t-bad";$("msg").textContent=accept?"Accepted — mission sent to the Jetson.":"Rejected.";
+  }catch(e){$("msg").className="t-bad";$("msg").textContent="Failed: "+e.code;}
+}
+$("acc").onclick=()=>review(true);$("rej").onclick=()=>review(false);
+</script></body></html>
