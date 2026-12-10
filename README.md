@@ -1,5 +1,3 @@
-# drone-based-arrhythmia-assesment-system
-Design and development of a UAV-based medical assessment system, covering airframe configuration, payload integration, propulsion sizing, weight estimation and autonomous route planning.
 # Drone-Based Arrhythmia Assessment System (DBAAS)
 
 **UAV Design | Medical Payload Integration | Autonomous Navigation**
@@ -8,44 +6,42 @@ Design and development of a UAV-based medical assessment system, covering airfra
 
 The Drone-Based Arrhythmia Assessment System (DBAAS) is an engineering project focused on developing a UAV-based system for transporting medical assessment equipment.
 
-The project explores the integration of UAV airframe design, payload accommodation, propulsion system selection, flight performance estimation and autonomous navigation.
-
-The objective is to investigate how an unmanned aerial vehicle can support medical assessment applications through an appropriately designed and integrated aerial platform.
+The project explores UAV airframe design, payload accommodation, propulsion selection, flight-performance estimation and autonomous navigation.
 
 ## 2. Project Objectives
 
 - Design a UAV capable of accommodating the intended medical payload.
 - Develop a suitable airframe configuration.
-- Estimate the maximum take-off weight (MTOW).
-- Select appropriate motors, propellers, ESCs and batteries.
-- Evaluate thrust requirements and flight endurance.
+- Establish the maximum take-off mass (MTOW).
+- Evaluate motors, propellers, ESCs and battery selection.
+- Estimate thrust requirements and flight endurance.
 - Develop autonomous route-planning methods.
 - Investigate obstacle avoidance and mission execution.
 
-## 3. System Design
+## 3. Current Design Configuration
 
-The system design considers:
+| Parameter | Current design value |
+|---|---:|
+| Airframe | X-frame quadrotor |
+| MTOW | 6.0 kg |
+| Medical payload | 2.0 kg |
+| Implied UAV mass including battery, excluding payload | 4.0 kg |
+| Motors | 4 × 5008, 340 KV |
+| ESC | 4-in-1, stated 70 A |
+| Flight controller | MicoAir 743 V2 |
+| Battery | 6S LiPo, 8000 mAh |
+| Propeller diameter | 18 in |
+| Reported total maximum thrust | 12 kgf |
 
-- UAV frame and structural configuration
-- Payload mounting and integration
-- Propulsion system
-- Battery and power distribution
-- Flight controller and navigation
-- Autonomous mission planning
+**Performance note:** The 12 kgf total maximum thrust is currently a reported design figure, not independently validated test data. The resulting calculated thrust-to-weight ratio is 2.0 at 6.0 kg MTOW. Motor/propeller thrust, ESC rating interpretation and electrical compatibility require datasheet or controlled test verification.
 
 ## 4. Payload Specifications
 
-- Payload mass: Approximately 2 kg
+- Payload mass: 2.0 kg.
 - Payload enclosure dimensions: To be confirmed against the final design.
 - Payload integration: UAV-mounted medical equipment compartment.
 
-## 5. Propulsion and Performance
-
-The propulsion design considers motor selection, propeller sizing, ESC compatibility, battery capacity, thrust-to-weight ratio and flight endurance.
-
-Detailed sizing calculations and performance estimates will be documented separately.
-
-## 6. Autonomous Navigation
+## 5. Autonomous Navigation
 
 The project investigates autonomous route planning using:
 
@@ -54,14 +50,13 @@ The project investigates autonomous route planning using:
 
 These methods are considered for route generation and navigation planning.
 
-## 7. Hardware and Software
+## 6. Hardware and Software
 
 **Hardware**
-- UAV airframe
-- Brushless motors
-- Electronic Speed Controllers
-- LiPo battery
+- UAV airframe and propulsion system
+- Medical payload mounting
 - Flight controller
+- Battery and power distribution
 - Navigation and sensing components
 
 **Software and Tools**
@@ -71,37 +66,17 @@ These methods are considered for route generation and navigation planning.
 - ArduPilot
 - Mission Planner
 
-*Only tools and components actually used in the relevant project stage will be identified as implemented.*
+Only tools and components actually used in the relevant project stage should be identified as implemented.
 
-## 8. Engineering Methodology
+## 7. Engineering Documentation
 
-The project follows an iterative engineering approach:
+Detailed technical documentation, design calculations, diagrams and available simulation results are maintained in the repository. See the `Engineering_Analysis/` directory for weight estimation and preliminary propulsion sizing.
 
-1. Define mission requirements.
-2. Establish payload and weight requirements.
-3. Develop the UAV configuration.
-4. Estimate propulsion requirements.
-5. Evaluate flight performance.
-6. Develop route-planning methods.
-7. Integrate and evaluate system components.
+## 8. Project Status
 
-## 9. Project Documentation
+Academic engineering capstone project – Work in progress. Component compatibility, flight endurance and maximum thrust remain subject to verification.
 
-Detailed technical documentation, design calculations, diagrams and available simulation results will be maintained in the repository.
-
-## 10. Future Development
-
-- Refine airframe design.
-- Improve propulsion sizing and endurance.
-- Develop autonomous navigation.
-- Integrate obstacle avoidance.
-- Conduct system-level testing and validation.
-
-## 11. Project Status
-
-Academic engineering capstone project – Work in progress.
-
-## 12. Author
+## 9. Author
 
 **Shree Meenakshi V**  
 Aeronautical Engineering  
